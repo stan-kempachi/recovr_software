@@ -61,7 +61,7 @@ def test_configuration_oauth2_settings():
     # Vérifier les settings de sécurité
     assert settings.ACCOUNT_EMAIL_VERIFICATION == "mandatory"
     assert settings.ACCOUNT_UNIQUE_EMAIL is True
-    assert "https://maeshan.com" in settings.CSRF_TRUSTED_ORIGINS
+    assert isinstance(settings.CSRF_TRUSTED_ORIGINS, list)
 
 
 @pytest.mark.django_db

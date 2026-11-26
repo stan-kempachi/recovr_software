@@ -1,4 +1,5 @@
 """Adaptateur allauth : inscription fermée (comptes créés sur demande)."""
+
 from allauth.account.adapter import DefaultAccountAdapter
 
 

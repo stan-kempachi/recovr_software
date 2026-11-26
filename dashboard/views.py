@@ -44,10 +44,14 @@ def dashboard_view(request):
     # Données pour les graphiques
     chart_data = get_chart_data(company)
 
-    # Récupérer les objects
-    tasks = Task.objects.all()
-    invoices = Invoice.objects.all()
-    document_types = InvoiceDocument.objects.all()
+    # Objets de l'entreprise de l'utilisateur uniquement (jamais toute la base)
+    tasks = Task.objects.filter(company=company) if company else Task.objects.none()
+    invoices = (
+        Invoice.objects.filter(company=company) if company else Invoice.objects.none()
+    )
+    clients = (
+        Client.objects.filter(company=company) if company else Client.objects.none()
+    )
 
     context = {
         "invoices": invoices,
@@ -57,8 +61,10 @@ def dashboard_view(request):
         "financial_stats": financial_stats,
         "chart_data": chart_data,
         "tasks": tasks,
-        "clients": Client.objects.all(),
-        "document_types": document_types,
+        "clients": clients,
+        "document_types": [
+            {"id": k, "name": v} for k, v in InvoiceDocument.DOC_TYPE_CHOICES
+        ],
     }
 
     return render(request, "dashboard.html", context)

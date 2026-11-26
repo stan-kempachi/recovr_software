@@ -705,33 +705,53 @@ class TestDocumentList:
         assert response.status_code == 200
         assert len(response.context["page_obj"]) == 20
 
-    def test_document_list_filter_by_user(
-        self, client, user, admin_user, company_user_link, invoice
+    def test_document_list_scoped_to_company(
+        self,
+        client,
+        user,
+        admin_user,
+        company_user_link,
+        invoice,
+        other_company,
+        currency,
     ):
-        # Document de l'utilisateur
-        user_doc = InvoiceDocument.objects.create(
-            invoice=invoice,
-            document_type="invoice",
-            file=SimpleUploadedFile("user.pdf", b"content"),
-            uploaded_by=user,
-        )
-
-        # Document d'un autre utilisateur
-        other_doc = InvoiceDocument.objects.create(
+        """La frontière est l'entreprise : un collègue voit les pièces de la facture
+        commune, mais jamais celles d'une autre entreprise."""
+        colleague_doc = InvoiceDocument.objects.create(
             invoice=invoice,
             document_type="po",
             file=SimpleUploadedFile("admin.pdf", b"content"),
             uploaded_by=admin_user,
         )
+        other_client = Client.objects.create(
+            company=other_company, name="Autre", identifier="11111111100000"
+        )
+        other_invoice = Invoice.objects.create(
+            company=other_company,
+            client=other_client,
+            invoice_number="OTHER-1",
+            platform="manual",
+            amount_ht=1,
+            amount_ttc=1,
+            vat_amount=0,
+            currency=currency,
+            issue_date=date.today(),
+            due_date=date.today(),
+            status="draft",
+            created_by=admin_user,
+        )
+        other_doc = InvoiceDocument.objects.create(
+            invoice=other_invoice,
+            document_type="invoice",
+            file=SimpleUploadedFile("other.pdf", b"content"),
+            uploaded_by=admin_user,
+        )
 
-        # Utilisateur non-staff ne voit que ses propres documents
         client.force_login(user)
-        url = reverse("invoices:document_list")
-        response = client.get(url)
+        response = client.get(reverse("invoices:document_list"))
 
         documents = list(response.context["documents"])
-        assert user_doc in documents
-        # Non-staff ne voit que ses propres docs selon la vue
+        assert colleague_doc in documents
         assert other_doc not in documents
 
     def test_document_list_staff_sees_all(
@@ -772,7 +792,7 @@ class TestValidators:
             uploaded_by=user,
         )
 
-        with patch("PyPDF2.PdfReader") as mock_pdf:
+        with patch("invoices.validators.PdfReader") as mock_pdf:
             mock_page = Mock()
             mock_page.extract_text.return_value = "Facture No 123 Montant Total: 1000"
             mock_pdf.return_value.pages = [mock_page]

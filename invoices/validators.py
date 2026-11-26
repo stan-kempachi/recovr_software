@@ -3,7 +3,7 @@ import os
 import re
 from io import BytesIO
 
-import PyPDF2
+from pypdf import PdfReader
 
 
 def validate_invoice_document(document):
@@ -49,7 +49,7 @@ def validate_facture_document(document, file_extension):
         try:
             # Tenter de lire le contenu du PDF
             file_content = document.file.read()
-            pdf_reader = PyPDF2.PdfReader(BytesIO(file_content))
+            pdf_reader = PdfReader(BytesIO(file_content))
 
             # Réinitialiser le curseur du fichier
             document.file.seek(0)

@@ -1,11 +1,20 @@
+import os
+
 from django import forms
 
 from core.models import Currency
 
 from .models import Client, Invoice, InvoiceDocument
 
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
+MAX_DOCUMENT_SIZE = 10 * 1024 * 1024  # 10 Mo
+
 
 class InvoiceDocumentUploadForm(forms.ModelForm):
+    """Dépôt d'une pièce. Le fichier est contrôlé (extension, taille) avant tout
+    enregistrement ; la facture ne peut être choisie que parmi celles des
+    entreprises passées en `company_ids`."""
+
     class Meta:
         model = InvoiceDocument
         fields = ["invoice", "document_type", "file", "reference", "description"]
@@ -16,7 +25,13 @@ class InvoiceDocumentUploadForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         invoice_id = kwargs.pop("invoice_id", None)
         is_quick_upload = kwargs.pop("is_quick_upload", False)
+        company_ids = kwargs.pop("company_ids", None)
         super().__init__(*args, **kwargs)
+
+        if company_ids is not None:
+            self.fields["invoice"].queryset = Invoice.objects.filter(
+                company_id__in=company_ids
+            )
 
         if invoice_id:
             self.fields["invoice"].initial = invoice_id
@@ -25,6 +40,19 @@ class InvoiceDocumentUploadForm(forms.ModelForm):
         # Rendre le champ invoice optionnel pour les uploads rapides
         if is_quick_upload:
             self.fields["invoice"].required = False
+
+    def clean_file(self):
+        f = self.cleaned_data.get("file")
+        if not f:
+            return f
+        ext = os.path.splitext(f.name)[1].lower()
+        if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+            raise forms.ValidationError(
+                "Format non supporté : PDF, JPG ou PNG uniquement."
+            )
+        if f.size > MAX_DOCUMENT_SIZE:
+            raise forms.ValidationError("Fichier trop volumineux (10 Mo maximum).")
+        return f
 
 
 INPUT_CLASS = (

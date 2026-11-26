@@ -46,6 +46,19 @@ RecovR permet à une entreprise de :
 - **Google OAuth2** : disponible mais désactivé tant que `GOOGLE_OAUTH2_CLIENT_ID` / `GOOGLE_OAUTH2_CLIENT_SECRET` ne sont pas définis. URL de callback à déclarer côté Google : `https://<hôte>/accounts/google/login/callback/`.
 - Vérification d'email : `mandatory` par défaut (`config/settings.py`), `none` dans `config/pi_settings.py` (pas de SMTP sur l'instance de référence).
 
+## Sécurité et isolation des données
+
+RecovR est multi-entreprises : la frontière d'accès est l'entreprise de l'utilisateur, jamais l'utilisateur seul.
+
+- Toute lecture ou écriture sur une facture, un client, une pièce ou une tâche est filtrée par `company__in=<entreprises de l'utilisateur>` ; un identifiant étranger renvoie 404, pas 403, pour ne pas confirmer son existence.
+- Le rôle `readonly` ne peut ni déposer ni supprimer de pièce (403).
+- Les suppressions passent par `POST` + jeton CSRF (`@require_POST`), jamais par un lien.
+- Les fichiers déposés sont contrôlés (extension PDF/JPG/PNG, 10 Mo max) **avant** tout enregistrement ; la lecture des PDF utilise `pypdf`.
+- `/health/` ne renvoie que `healthy` / `unhealthy`.
+- `SECRET_KEY`, `ALLOWED_HOSTS` et `CSRF_TRUSTED_ORIGINS` viennent exclusivement de l'environnement.
+
+Ces règles sont couvertes par `tests/invoices/test_tenant_isolation.py` (deux entreprises, un intrus, un compte lecture seule) : un audit de novembre 2026 avait relevé des vues qui ne filtraient pas par entreprise ; ces tests empêchent la régression.
+
 ## Installation locale
 
 Prérequis : Python 3.12+, Poetry, PostgreSQL.
@@ -78,7 +91,7 @@ poetry run pre-commit run --all-files
 | `config/pi_settings.py` | Déploiement de la démo : `DEBUG=False`, whitenoise, Google OAuth2 optionnel, hôte via `PUBLIC_HOST` |
 | `tests/config/settings_test.py` | Tests |
 
-Variables d'environnement principales : `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `PUBLIC_HOST`, `GOOGLE_OAUTH2_CLIENT_ID`, `GOOGLE_OAUTH2_CLIENT_SECRET`.
+Variables d'environnement principales : `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `PUBLIC_HOST`, `GOOGLE_OAUTH2_CLIENT_ID`, `GOOGLE_OAUTH2_CLIENT_SECRET`.
 
 ## Déploiement
 
@@ -107,6 +120,7 @@ poetry run semantic-release version --no-push
 - [x] Alertes in-app : retards et pièces manquantes (contrôle quotidien)
 - [x] Exports CSV / Excel
 - [x] Gestion de tâches
+- [x] Isolation multi-entreprises vérifiée par tests (audit nov. 2026)
 - [ ] Google OAuth2 sur la démo
 - [ ] Envoi des alertes par email (SMTP) — [#2](https://github.com/stan-kempachi/recovr_software/issues/2)
 - [ ] Gestion de l'entreprise et des utilisateurs depuis l'interface

@@ -73,7 +73,6 @@ INSTALLED_APPS = [
     "invoices",
     "notifications",
     "reporting",
-    "tests",
     "tasks",
     # Dépendances tierces
     "rest_framework",
@@ -197,8 +196,7 @@ SOCIAL_AUTH_GOOGLE_OAUTH2_EXTRA_DATA = ["first_name", "last_name"]
 
 # Google OAuth2 CSRF
 CSRF_TRUSTED_ORIGINS = [
-    "https://maeshan.com",
-    "https://www.maeshan.com",
+    o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
 ]
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

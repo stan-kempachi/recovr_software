@@ -11,7 +11,6 @@ from invoices.models import Invoice
 
 from .models import (
     Client,
-    RecurrenceRule,
     Task,
     TaskCategory,
     TaskComment,
@@ -138,153 +137,6 @@ def get_tasks(request):
 
 
 @login_required
-def create_or_edit_task(request, task_id=None):
-    """Création ou édition d'une tâche (même template)"""
-
-    user = request.user
-    user_company_link = (
-        user.companies.filter(is_primary=True).first() or user.companies.first()
-    )
-    if not user_company_link:
-        return HttpResponse("Aucune entreprise associée à cet utilisateur.", status=400)
-
-    company = user_company_link.company
-
-    # Si un ID est fourni → édition, sinon création
-    task = None
-    if task_id:
-        task = get_object_or_404(Task, id=task_id)
-        # sécurité : vérifier l'accès
-        user_companies = user.companies.values_list("company_id", flat=True)
-        if task.company_id not in user_companies and task.created_by != user:
-            return JsonResponse({"error": "Permission denied"}, status=403)
-
-    categories = TaskCategory.objects.filter(is_active=True)
-    clients = Client.objects.filter(company=company)
-    users = [uc.user for uc in company.users.all()]
-    # Récupération des factures disponibles
-    invoices = Invoice.objects.filter(company=company)
-
-    if request.method == "POST":
-        title = request.POST.get("title")
-        description = request.POST.get("description")
-        category_id = request.POST.get("category")
-        client_id = request.POST.get("client")
-        assigned_to_id = request.POST.get("assigned_to")
-        due_date_str = request.POST.get("due_date")
-        priority = request.POST.get("priority", 3)
-        invoice_id = request.POST.get("invoice")
-        task_type = request.POST.get("task_type", "manual")
-        status = request.POST.get("status", "pending")
-        is_recurring = request.POST.get("is_recurring") == "on"
-        reminder_date_str = request.POST.get("reminder_date")
-
-        category = (
-            TaskCategory.objects.filter(id=category_id).first() if category_id else None
-        )
-        client = Client.objects.filter(id=client_id).first() if client_id else None
-        assigned_to = (
-            next((u for u in users if str(u.id) == assigned_to_id), None)
-            if assigned_to_id
-            else None
-        )
-        invoice = Invoice.objects.filter(id=invoice_id).first() if invoice_id else None
-
-        due_date = None
-        if due_date_str:
-            try:
-                naive_date = datetime.strptime(due_date_str, "%Y-%m-%d")
-                due_date = timezone.make_aware(
-                    naive_date, timezone.get_current_timezone()
-                )
-            except ValueError:
-                pass
-
-        reminder_date = None
-        if reminder_date_str:
-            try:
-                naive_date = datetime.strptime(reminder_date_str, "%Y-%m-%d")
-                reminder_date = timezone.make_aware(
-                    naive_date, timezone.get_current_timezone()
-                )
-            except ValueError:
-                pass
-
-        # Gestion des règles de récurrence
-        recurrence_frequency = request.POST.get("recurrence_frequency", "monthly")
-        recurrence_interval = int(request.POST.get("recurrence_interval", 1))
-        recurrence_rule = None
-
-        if is_recurring:
-            # Création/mise à jour d'une règle de récurrence
-            if task and hasattr(task, "recurrence_rule") and task.recurrence_rule:
-                recurrence_rule = task.recurrence_rule
-                recurrence_rule.frequency = recurrence_frequency
-                recurrence_rule.interval = recurrence_interval
-                recurrence_rule.save()
-            else:
-                recurrence_rule = RecurrenceRule.objects.create(
-                    frequency=recurrence_frequency, interval=recurrence_interval
-                )
-        elif task and hasattr(task, "recurrence_rule") and task.recurrence_rule:
-            # Suppression de la règle de récurrence si elle existe et que la case n'est plus cochée
-            old_rule = task.recurrence_rule
-            task.recurrence_rule = None
-            task.save()
-            old_rule.delete()
-
-        # Création ou mise à jour
-        if task:
-            task.title = title
-            task.description = description
-            task.category = category
-            task.client = client
-            task.assigned_to = assigned_to or task.assigned_to
-            task.priority = int(priority)
-            task.due_date = due_date
-            task.invoice = invoice
-            task.task_type = task_type
-            task.status = status
-            task.is_recurring = is_recurring
-            task.reminder_date = reminder_date
-
-            if is_recurring and recurrence_rule:
-                task.recurrence_rule = recurrence_rule
-
-            task.save()
-        else:
-            task = Task.objects.create(
-                title=title,
-                description=description,
-                company=company,
-                category=category,
-                client=client,
-                created_by=user,
-                assigned_to=assigned_to or user,
-                priority=int(priority),
-                due_date=due_date,
-                invoice=invoice,
-                task_type=task_type,
-                status=status,
-                is_recurring=is_recurring,
-                recurrence_rule=recurrence_rule if is_recurring else None,
-                reminder_date=reminder_date,
-            )
-
-        return redirect("tasks:task_detail", task_id=task.id)
-
-    context = {
-        "task": task,
-        "categories": categories,
-        "clients": clients,
-        "users": users,
-        "invoices": invoices,
-        "is_edit": bool(task),
-    }
-    return render(request, "tasks/task_create.html", context)
-
-
-@login_required
 def create_task(request):
     """Création d'une tâche"""
 
@@ -317,7 +169,11 @@ def create_task(request):
         category = (
             TaskCategory.objects.filter(id=category_id).first() if category_id else None
         )
-        client = Client.objects.filter(id=client_id).first() if client_id else None
+        client = (
+            Client.objects.filter(id=client_id, company=company).first()
+            if client_id
+            else None
+        )
         assigned_to = None
         if assigned_to_id:
             assigned_to = next((u for u in users if str(u.id) == assigned_to_id), None)
