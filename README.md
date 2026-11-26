@@ -20,7 +20,7 @@ RecovR permet à une entreprise de :
 
 | Couche | Choix |
 |---|---|
-| Backend | Django 4.2, Django REST Framework, django-allauth |
+| Backend | Django 5.2 LTS, django-allauth |
 | Frontend | Templates Django + Tailwind CSS (CDN) + DataTables |
 | Base de données | PostgreSQL 16 |
 | Serveur | gunicorn + whitenoise, derrière un reverse proxy (TLS Cloudflare) |
