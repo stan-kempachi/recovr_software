@@ -1,7 +1,7 @@
 # RecovR
 
 [![CI](https://github.com/stan-kempachi/recovr_software/actions/workflows/ci.yml/badge.svg)](https://github.com/stan-kempachi/recovr_software/actions/workflows/ci.yml)
-![Django 4.2](https://img.shields.io/badge/django-4.2-0C4B33) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+![Django 5.2](https://img.shields.io/badge/django-5.2-0C4B33) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 
 Application web de pré-recouvrement : suivi des factures clients, contrôle des pièces justificatives avant dépôt, alertes de retard et exports. Les connecteurs vers les plateformes de facturation (Chorus Pro, Ariba) sont la prochaine étape de la feuille de route.
 
@@ -55,7 +55,9 @@ RecovR est multi-entreprises : la frontière d'accès est l'entreprise de l'util
 - Les suppressions passent par `POST` + jeton CSRF (`@require_POST`), jamais par un lien.
 - Les fichiers déposés sont contrôlés (extension PDF/JPG/PNG, 10 Mo max) **avant** tout enregistrement ; la lecture des PDF utilise `pypdf`.
 - `/health/` ne renvoie que `healthy` / `unhealthy`.
-- `SECRET_KEY`, `ALLOWED_HOSTS` et `CSRF_TRUSTED_ORIGINS` viennent exclusivement de l'environnement.
+- `SECRET_KEY`, `ALLOWED_HOSTS` et `CSRF_TRUSTED_ORIGINS` viennent exclusivement de l'environnement ; le chemin de l'administration est configurable (`ADMIN_URL`).
+- L'assignation d'une tâche est limitée aux membres de l'entreprise de la tâche.
+- Dépendances : Django 5.2 LTS, `pip-audit` passé en nov. 2026 (DRF, CORS, PyJWT, cryptography retirés car inutilisés).
 
 Ces règles sont couvertes par `tests/invoices/test_tenant_isolation.py` (deux entreprises, un intrus, un compte lecture seule) : un audit de novembre 2026 avait relevé des vues qui ne filtraient pas par entreprise ; ces tests empêchent la régression.
 

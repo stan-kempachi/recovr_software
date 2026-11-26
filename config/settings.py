@@ -75,8 +75,6 @@ INSTALLED_APPS = [
     "reporting",
     "tasks",
     # Dépendances tierces
-    "rest_framework",
-    "corsheaders",
     # Django-allauth
     "allauth_ui",
     "django.contrib.sites",

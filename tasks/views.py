@@ -387,13 +387,13 @@ def task_add_comment(request, task_id):
 
 @login_required
 def task_assign(request, task_id):
-    """Assigner une tâche à un utilisateur (AJAX)"""
+    """Assigner une tâche à un utilisateur de la même entreprise (AJAX, admins)."""
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed"}, status=405)
 
-    task = get_object_or_404(Task, id=task_id)
+    user_companies = request.user.companies.values_list("company_id", flat=True)
+    task = get_object_or_404(Task, id=task_id, company_id__in=user_companies)
 
-    # Vérifier les permissions (seuls les admins peuvent assigner)
     if not request.user.is_admin():
         return JsonResponse({"error": "Permission denied"}, status=403)
 
@@ -402,8 +402,10 @@ def task_assign(request, task_id):
     from accounts.models import User
 
     if user_id:
-        assigned_user = get_object_or_404(User, id=user_id)
-        task.assigned_to = assigned_user
+        # Seuls les membres de l'entreprise de la tâche peuvent en être responsables
+        task.assigned_to = get_object_or_404(
+            User, id=user_id, companies__company_id=task.company_id
+        )
     else:
         task.assigned_to = None
 

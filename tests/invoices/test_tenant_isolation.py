@@ -319,3 +319,54 @@ def test_health_endpoint_is_minimal(client, db):
     r = client.get("/health/")
     assert r.status_code == 200
     assert r.json() == {"status": "healthy"}
+
+
+# ---------- tâches : assignation ----------
+
+
+@pytest.mark.django_db
+class TestTaskAssign:
+    def test_admin_cannot_assign_task_of_other_company(self, client, world):
+        task = Task.objects.create(
+            title="Beta",
+            description="-",
+            company=world["other"],
+            created_by=world["intruder"],
+        )
+        client.force_login(world["user"])  # admin de Alpha
+        r = client.post(
+            reverse("tasks:assign", args=[task.id]), {"user_id": world["user"].id}
+        )
+        assert r.status_code == 404
+        task.refresh_from_db()
+        assert task.assigned_to is None
+
+    def test_cannot_assign_to_user_outside_company(self, client, world):
+        task = Task.objects.create(
+            title="Alpha",
+            description="-",
+            company=world["company"],
+            created_by=world["user"],
+        )
+        client.force_login(world["user"])
+        r = client.post(
+            reverse("tasks:assign", args=[task.id]), {"user_id": world["intruder"].id}
+        )
+        assert r.status_code == 404
+        task.refresh_from_db()
+        assert task.assigned_to is None
+
+    def test_assign_to_colleague_works(self, client, world):
+        task = Task.objects.create(
+            title="Alpha",
+            description="-",
+            company=world["company"],
+            created_by=world["user"],
+        )
+        client.force_login(world["user"])
+        r = client.post(
+            reverse("tasks:assign", args=[task.id]), {"user_id": world["readonly"].id}
+        )
+        assert r.status_code == 200 and r.json()["success"]
+        task.refresh_from_db()
+        assert task.assigned_to == world["readonly"]

@@ -433,10 +433,12 @@ class TestTaskAddComment:
 @pytest.mark.django_db
 class TestTaskAssign:
     def test_assign_task_success(self, client, admin_user, company_user_link, task):
+        # L'admin et le futur responsable doivent appartenir à l'entreprise de la tâche
+        UserCompany.objects.create(user=admin_user, company=task.company)
         other_user = User.objects.create_user(
             username="assigned", email="assigned@test.com", password="pass"
         )
-        other_user.get_full_name = Mock(return_value="Assigned User")
+        UserCompany.objects.create(user=other_user, company=task.company)
         client.force_login(admin_user)
         url = reverse("tasks:assign", kwargs={"task_id": task.id})
         response = client.post(url, {"user_id": other_user.id})
@@ -452,6 +454,7 @@ class TestTaskAssign:
         assert response.status_code == 403
 
     def test_assign_task_unassign(self, client, admin_user, company_user_link, task):
+        UserCompany.objects.create(user=admin_user, company=task.company)
         client.force_login(admin_user)
         url = reverse("tasks:assign", kwargs={"task_id": task.id})
         client.post(url, {})

@@ -1,3 +1,5 @@
+import os
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -7,8 +9,12 @@ from core import views
 
 app_name = "config"
 
+# Chemin de l'administration configurable (ADMIN_URL=gestion-7f3a/ par exemple) :
+# ne protège pas à lui seul, mais écarte les scans automatiques de /admin/.
+ADMIN_URL = os.getenv("ADMIN_URL", "admin/").strip("/") + "/"
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path(ADMIN_URL, admin.site.urls),
     path("", views.home, name="home"),
     path("health/", views.health_check, name="health"),
     path("", include("core.urls", namespace="core")),
