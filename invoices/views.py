@@ -172,8 +172,6 @@ def document_list(request):
         InvoiceDocument.objects.filter(invoice__company_id__in=company_ids)
         | InvoiceDocument.objects.filter(invoice__isnull=True, uploaded_by=request.user)
     ).distinct()
-    if request.user.is_staff:
-        documents = InvoiceDocument.objects.all()
     documents = documents.select_related("invoice", "uploaded_by").order_by(
         "-uploaded_at"
     )
