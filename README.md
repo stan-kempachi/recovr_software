@@ -51,7 +51,7 @@ RecovR permet à une entreprise de :
 RecovR est multi-entreprises : la frontière d'accès est l'entreprise de l'utilisateur, jamais l'utilisateur seul.
 
 - Toute lecture ou écriture sur une facture, un client, une pièce ou une tâche est filtrée par `company__in=<entreprises de l'utilisateur>` ; un identifiant étranger renvoie 404, pas 403, pour ne pas confirmer son existence.
-- Le rôle `readonly` ne peut ni déposer ni supprimer de pièce (403).
+- Le rôle `readonly` consulte mais n'écrit rien : ni facture, ni client, ni pièce, ni tâche (403).
 - Les suppressions passent par `POST` + jeton CSRF (`@require_POST`), jamais par un lien.
 - Les fichiers déposés sont contrôlés (extension PDF/JPG/PNG, 10 Mo max) **avant** tout enregistrement ; la lecture des PDF utilise `pypdf`.
 - `/health/` ne renvoie que `healthy` / `unhealthy`.
@@ -84,7 +84,7 @@ poetry run pytest
 poetry run pre-commit run --all-files
 ```
 
-> Les tests utilisent `tests/config/settings_test.py` (PostgreSQL `recovr_test` par défaut). Pour les lancer sans PostgreSQL : `DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: poetry run pytest --create-db --no-migrations`. La CI GitHub Actions (`.github/workflows/ci.yml`) exécute black / ruff / isort puis les 113 tests sur PostgreSQL 16.
+> Les tests utilisent `tests/config/settings_test.py` (PostgreSQL `recovr_test` par défaut). Pour les lancer sans PostgreSQL : `DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: poetry run pytest --create-db --no-migrations`. La CI GitHub Actions (`.github/workflows/ci.yml`) exécute black / ruff / isort puis les 117 tests sur PostgreSQL 16.
 
 ## Fichiers de settings
 
