@@ -754,10 +754,9 @@ class TestDocumentList:
         assert colleague_doc in documents
         assert other_doc not in documents
 
-    def test_document_list_staff_sees_all(
-        self, client, admin_user, company_user_link, invoice, user
-    ):
-        # Document d'un utilisateur normal
+    def test_document_list_staff_is_scoped_too(self, client, admin_user, invoice, user):
+        """Un compte is_staff sans lien avec l'entreprise ne voit pas ses pièces :
+        la vue d'ensemble de la plateforme passe par l'administration Django."""
         user_doc = InvoiceDocument.objects.create(
             invoice=invoice,
             document_type="invoice",
@@ -766,10 +765,10 @@ class TestDocumentList:
         )
 
         client.force_login(admin_user)
-        url = reverse("invoices:document_list")
-        response = client.get(url)
+        response = client.get(reverse("invoices:document_list"))
 
-        assert user_doc in response.context["documents"]
+        assert response.status_code == 200
+        assert user_doc not in response.context["documents"]
 
 
 # ==================== TESTS VALIDATORS ====================
