@@ -2,22 +2,27 @@ from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import Count
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from invoices.models import Invoice
 
-from .models import (
-    Client,
-    Task,
-    TaskCategory,
-    TaskComment,
-    TaskStatusHistory,
-)
+from .models import Client, Task, TaskCategory, TaskComment, TaskStatusHistory
 
 User = get_user_model()
+
+
+def _related_or_404(queryset, raw_id):
+    """Objet lié choisi dans un formulaire : None si vide, 404 s'il est hors du queryset autorisé."""
+    if not raw_id:
+        return None
+    try:
+        return get_object_or_404(queryset, id=raw_id)
+    except (ValueError, ValidationError) as exc:  # identifiant mal formé
+        raise Http404 from exc
 
 
 @login_required
@@ -237,12 +242,27 @@ def task_edit(request, task_id):
     users = [uc.user for uc in company.users.all()]
 
     if request.method == "POST":
+        # Les objets liés viennent du formulaire : on ne les accepte que s'ils
+        # appartiennent à l'entreprise de la tâche (404 sinon, tâche inchangée).
+        category = _related_or_404(
+            TaskCategory.objects.filter(is_active=True)
+            | TaskCategory.objects.filter(id=task.category_id),
+            request.POST.get("category"),
+        )
+        client = _related_or_404(
+            Client.objects.filter(company=company), request.POST.get("client")
+        )
+        assigned_to = _related_or_404(
+            User.objects.filter(companies__company=company).distinct(),
+            request.POST.get("assigned_to"),
+        )
+
         task.title = request.POST.get("title")
         task.description = request.POST.get("description")
         task.priority = int(request.POST.get("priority", 3))
-        task.category_id = request.POST.get("category") or None
-        task.client_id = request.POST.get("client") or None
-        task.assigned_to_id = request.POST.get("assigned_to") or None
+        task.category = category
+        task.client = client
+        task.assigned_to = assigned_to
 
         due_date_str = request.POST.get("due_date")
         if due_date_str:
