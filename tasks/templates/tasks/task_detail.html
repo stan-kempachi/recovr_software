@@ -6,7 +6,9 @@
 
     <!-- Boutons d'action -->
     <div class="text-right space-x-2">
+        {% if not user.is_readonly %}
         <a href="{% url 'tasks:task_edit' task.id %}" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Éditer cette tâche</a>
+        {% endif %}
     </div>
 
     <div class="text-right">

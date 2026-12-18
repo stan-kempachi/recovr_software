@@ -373,6 +373,63 @@ class TestTaskEdit:
         assert task.assigned_to == world["readonly"]
 
 
+# ---------- tâches : compte en lecture seule ----------
+
+
+@pytest.mark.django_db
+class TestTaskReadonly:
+    """Le rôle `readonly` consulte les tâches de son entreprise mais n'écrit rien."""
+
+    @pytest.fixture
+    def task(self, world):
+        return Task.objects.create(
+            title="Relance Alpha",
+            description="-",
+            company=world["company"],
+            created_by=world["user"],
+            assigned_to=world["readonly"],
+        )
+
+    def test_can_read(self, client, world, task):
+        client.force_login(world["readonly"])
+        assert client.get(reverse("tasks:task_list")).status_code == 200
+        r = client.get(reverse("tasks:task_detail", args=[task.id]))
+        assert r.status_code == 200
+        assert reverse("tasks:task_edit", args=[task.id]) not in r.content.decode()
+
+    def test_cannot_create(self, client, world):
+        client.force_login(world["readonly"])
+        url = reverse("tasks:create_task")
+        assert client.get(url).status_code == 403
+        r = client.post(url, {"title": "Interdite", "description": "-", "priority": 3})
+        assert r.status_code == 403
+        assert not Task.objects.filter(title="Interdite").exists()
+
+    def test_cannot_edit(self, client, world, task):
+        client.force_login(world["readonly"])
+        url = reverse("tasks:task_edit", args=[task.id])
+        assert client.get(url).status_code == 403
+        r = client.post(url, {"title": "Modifiée", "description": "-", "priority": 1})
+        assert r.status_code == 403
+        task.refresh_from_db()
+        assert task.title == "Relance Alpha"
+
+    def test_cannot_change_status_comment_or_assign(self, client, world, task):
+        client.force_login(world["readonly"])
+        initial_status = task.status
+        for name, data in [
+            ("tasks:update_status", {"status": "completed"}),
+            ("tasks:add_comment", {"comment": "Bonjour"}),
+            ("tasks:assign", {"user_id": world["user"].id}),
+        ]:
+            r = client.post(reverse(name, args=[task.id]), data)
+            assert r.status_code == 403, name
+        task.refresh_from_db()
+        assert task.status == initial_status
+        assert task.assigned_to == world["readonly"]
+        assert task.comments.count() == 0
+
+
 # ---------- sonde de santé ----------
 
 

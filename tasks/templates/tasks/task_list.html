@@ -4,6 +4,7 @@
 {% block content %}
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-2xl font-bold text-gray-800">Liste des tâches</h1>
+        {% if not user.is_readonly %}
         <a href="{% url 'tasks:create_task' %}"
            class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
@@ -13,6 +14,7 @@
             </svg>
             Nouvelle tâche
         </a>
+        {% endif %}
     </div>
     {% include "tasks/task_list_fragment.html" %}
 {% endblock %}

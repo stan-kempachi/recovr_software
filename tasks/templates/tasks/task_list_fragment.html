@@ -151,9 +151,11 @@
                 <td class="px-4 py-2">{{ task.get_status_display }}</td>
                 <td class="px-4 py-2 text-center">{{ task.urgency_score|default:"—" }}</td>
                 <td class="px-4 py-2 text-center">
+                    {% if not user.is_readonly %}
                     <a href="{% url 'tasks:task_edit' task.id %}" class="text-indigo-600 hover:text-indigo-800">
                         ✏️ Éditer
                     </a>
+                    {% endif %}
                 </td>
             </tr>
         {% endfor %}

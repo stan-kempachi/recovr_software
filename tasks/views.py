@@ -1,4 +1,5 @@
 from datetime import datetime
+from functools import wraps
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -23,6 +24,25 @@ def _related_or_404(queryset, raw_id):
         return get_object_or_404(queryset, id=raw_id)
     except (ValueError, ValidationError) as exc:  # identifiant mal formé
         raise Http404 from exc
+
+
+def write_access_required(view=None, *, as_json=False):
+    """Refuse l'accès aux comptes en lecture seule (403) : ils consultent, ils n'écrivent pas."""
+
+    def decorator(func):
+        @wraps(func)
+        def wrapper(request, *args, **kwargs):
+            if request.user.is_readonly():
+                if as_json:
+                    return JsonResponse(
+                        {"error": "Compte en lecture seule."}, status=403
+                    )
+                return HttpResponseForbidden("Compte en lecture seule.")
+            return func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator(view) if view else decorator
 
 
 @login_required
@@ -142,6 +162,7 @@ def get_tasks(request):
 
 
 @login_required
+@write_access_required
 def create_task(request):
     """Création d'une tâche"""
 
@@ -219,6 +240,7 @@ def create_task(request):
 
 
 @login_required
+@write_access_required
 def task_edit(request, task_id):
     """Édition d’une tâche"""
     task = get_object_or_404(Task, id=task_id)
@@ -325,6 +347,7 @@ def task_detail(request, task_id):
 
 
 @login_required
+@write_access_required(as_json=True)
 def task_update_status(request, task_id):
     """Mise à jour du statut d'une tâche (AJAX)"""
     if request.method != "POST":
@@ -372,6 +395,7 @@ def task_update_status(request, task_id):
 
 
 @login_required
+@write_access_required(as_json=True)
 def task_add_comment(request, task_id):
     """Ajouter un commentaire à une tâche (AJAX)"""
     if request.method != "POST":
@@ -406,6 +430,7 @@ def task_add_comment(request, task_id):
 
 
 @login_required
+@write_access_required(as_json=True)
 def task_assign(request, task_id):
     """Assigner une tâche à un utilisateur de la même entreprise (AJAX, admins)."""
     if request.method != "POST":
