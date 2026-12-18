@@ -312,6 +312,67 @@ def test_task_cannot_link_other_company_client(client, world):
     assert task.client_id is None  # client d'une autre entreprise ignoré
 
 
+# ---------- tâches : modification ----------
+
+
+@pytest.mark.django_db
+class TestTaskEdit:
+    """task_edit applique le même cloisonnement que la création et l'assignation."""
+
+    @pytest.fixture
+    def task(self, world):
+        own_client = world["invoice"].client
+        return Task.objects.create(
+            title="Relance Alpha",
+            description="-",
+            company=world["company"],
+            created_by=world["user"],
+            assigned_to=world["user"],
+            client_id=own_client.id,
+        )
+
+    def _post(self, http, task, **fields):
+        data = {"title": "Modifiée", "description": "-", "priority": 2, **fields}
+        return http.post(reverse("tasks:task_edit", args=[task.id]), data)
+
+    def test_cannot_link_other_company_client(self, client, world, task):
+        client.force_login(world["user"])
+        r = self._post(client, task, client=world["other_invoice"].client_id)
+        assert r.status_code == 404
+        task.refresh_from_db()
+        assert task.client_id == world["invoice"].client_id
+        assert task.title == "Relance Alpha"  # rien n'a été enregistré
+
+    def test_cannot_assign_user_of_other_company(self, client, world, task):
+        client.force_login(world["user"])
+        r = self._post(client, task, assigned_to=world["intruder"].id)
+        assert r.status_code == 404
+        task.refresh_from_db()
+        assert task.assigned_to == world["user"]
+        assert task.title == "Relance Alpha"
+
+    def test_unknown_or_malformed_ids_are_rejected(self, client, world, task):
+        client.force_login(world["user"])
+        assert self._post(client, task, category=999999).status_code == 404
+        assert self._post(client, task, client="abc").status_code == 404
+        task.refresh_from_db()
+        assert task.title == "Relance Alpha"
+
+    def test_edit_with_own_company_objects_works(self, client, world, task):
+        client.force_login(world["user"])
+        r = self._post(
+            client,
+            task,
+            client=world["invoice"].client_id,
+            assigned_to=world["readonly"].id,
+        )
+        assert r.status_code == 302
+        task.refresh_from_db()
+        assert task.title == "Modifiée"
+        assert task.client_id == world["invoice"].client_id
+        assert task.assigned_to == world["readonly"]
+
+
 # ---------- sonde de santé ----------
 
 
