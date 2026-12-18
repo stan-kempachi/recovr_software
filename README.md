@@ -56,7 +56,8 @@ RecovR est multi-entreprises : la frontière d'accès est l'entreprise de l'util
 - Les fichiers déposés sont contrôlés (extension PDF/JPG/PNG, 10 Mo max) **avant** tout enregistrement ; la lecture des PDF utilise `pypdf`.
 - `/health/` ne renvoie que `healthy` / `unhealthy`.
 - `SECRET_KEY`, `ALLOWED_HOSTS` et `CSRF_TRUSTED_ORIGINS` viennent exclusivement de l'environnement ; le chemin de l'administration est configurable (`ADMIN_URL`).
-- L'assignation d'une tâche est limitée aux membres de l'entreprise de la tâche.
+- La création, la modification et l'assignation d'une tâche n'acceptent qu'un client et un responsable appartenant à l'entreprise de la tâche (404 sinon, rien n'est enregistré).
+- Un compte `is_staff` n'a aucun passe-droit dans l'application : la vue d'ensemble de la plateforme passe par l'administration Django.
 - Dépendances : Django 5.2 LTS, `pip-audit` passé en nov. 2026 (DRF, CORS, PyJWT, cryptography retirés car inutilisés).
 
 Ces règles sont couvertes par `tests/invoices/test_tenant_isolation.py` (deux entreprises, un intrus, un compte lecture seule) : un audit de novembre 2026 avait relevé des vues qui ne filtraient pas par entreprise ; ces tests empêchent la régression.
@@ -83,7 +84,7 @@ poetry run pytest
 poetry run pre-commit run --all-files
 ```
 
-> Les tests utilisent `tests/config/settings_test.py` (PostgreSQL `recovr_test` par défaut). Pour les lancer sans PostgreSQL : `DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: poetry run pytest --create-db --no-migrations`. La CI GitHub Actions (`.github/workflows/ci.yml`) exécute black / ruff / isort puis les 84 tests sur PostgreSQL 16.
+> Les tests utilisent `tests/config/settings_test.py` (PostgreSQL `recovr_test` par défaut). Pour les lancer sans PostgreSQL : `DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: poetry run pytest --create-db --no-migrations`. La CI GitHub Actions (`.github/workflows/ci.yml`) exécute black / ruff / isort puis les 113 tests sur PostgreSQL 16.
 
 ## Fichiers de settings
 
